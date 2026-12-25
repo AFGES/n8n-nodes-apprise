@@ -18,6 +18,9 @@ type Credentials = { baseUrl?: string; urls?: string };
 type Message = { title: string; body: string; type: string; format: string };
 
 const serverUrl = (credentials: Credentials) => (credentials.baseUrl ?? '').replace(/\/+$/, '');
+// An expression can give a number, null or an object: apprise-api only takes strings
+const text = (value: unknown) =>
+	typeof value === 'string' ? value : value == null ? '' : JSON.stringify(value);
 
 async function send(
 	context: IExecuteFunctions,
@@ -166,12 +169,12 @@ export class Apprise implements INodeType {
 				const credentials = await this.getCredentials<Credentials>('appriseApi', itemIndex);
 				const targets = parseDestinations(credentials.urls ?? '');
 				const message: Message = {
-					title: this.getNodeParameter('title', itemIndex) as string,
-					body: this.getNodeParameter('body', itemIndex) as string,
+					title: text(this.getNodeParameter('title', itemIndex)),
+					body: text(this.getNodeParameter('body', itemIndex)),
 					type: this.getNodeParameter('type', itemIndex) as string,
 					format: this.getNodeParameter('format', itemIndex) as string,
 				};
-				if (String(message.body).trim() === '') throw new UserError('Body is empty');
+				if (message.body.trim() === '') throw new UserError('Body is empty');
 
 				// One request per destination: apprise-api drops an invalid URL without a word when another is valid
 				const failures: string[] = [];
@@ -196,7 +199,8 @@ export class Apprise implements INodeType {
 					throw new NodeOperationError(this.getNode(), message, { itemIndex });
 				}
 				output.push({
-					json: { success: false, error: message, destinations },
+					// Only these keys: with any other, n8n sends the item to the success branch of its error output
+					json: { error: message, details: destinations },
 					pairedItem: { item: itemIndex },
 				});
 			}

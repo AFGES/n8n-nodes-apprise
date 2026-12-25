@@ -14,7 +14,7 @@
 		"publish": false
 	},
 	"hooks": {
-		"before:init": "npm run lint && npm run build",
+		"before:init": "npm run lint && npm test && npm run build",
 		"after:bump": "npx auto-changelog -p --commit-limit false"
 	}
 }

@@ -12,7 +12,8 @@ const REFUSED_REASON = 'Invalid URL, or service not allowed by the Apprise serve
 type Options = {
 	urls?: string;
 	baseUrl?: string;
-	bodies?: string[];
+	bodies?: unknown[];
+	title?: unknown;
 	continueOnFail?: boolean;
 };
 
@@ -25,7 +26,12 @@ function run(httpRequest: ReturnType<typeof vi.fn>, options: Options = {}) {
 			urls: options.urls ?? `${FREE}, ${CHAT}`,
 		}),
 		getNodeParameter: (name: string, itemIndex: number) =>
-			({ title: 'n8n', body: bodies[itemIndex], type: 'warning', format: 'text' })[name],
+			({
+				title: 'title' in options ? options.title : 'n8n',
+				body: bodies[itemIndex],
+				type: 'warning',
+				format: 'text',
+			})[name],
 		getNode: () => ({ name: 'Apprise', type: 'apprise', typeVersion: 1 }),
 		continueOnFail: () => options.continueOnFail ?? false,
 		helpers: { httpRequest },
@@ -107,9 +113,9 @@ test('continue on fail keeps the other items and their pairing', async () => {
 		[
 			{
 				json: {
-					success: false,
+					// Only these keys: with any other, n8n sends the item to the success branch of its error output
 					error: `1 of 1 destinations failed: #1 (freemobile): ${REFUSED_REASON}`,
-					destinations: [{ destination: '#1 (freemobile)', success: false, error: REFUSED_REASON }],
+					details: [{ destination: '#1 (freemobile)', success: false, error: REFUSED_REASON }],
 				},
 				pairedItem: { item: 0 },
 			},
@@ -126,10 +132,23 @@ test('continue on fail keeps the other items and their pairing', async () => {
 
 test.each([
 	['a blank body', { bodies: [' '] }, 'Body is empty'],
+	['a null body', { bodies: [null] }, 'Body is empty'],
 	['no destination', { urls: ' ' }, 'No destination URL in the credential'],
 ])('refuses %s without a request', async (_case, options, message) => {
 	const httpRequest = vi.fn();
 	const error = await failure(run(httpRequest, options));
 	expect(error.message).toBe(message);
 	expect(httpRequest).not.toHaveBeenCalled();
+});
+
+test('sends a null title as empty and a number as text', async () => {
+	const httpRequest = vi.fn().mockResolvedValue(DELIVERED);
+	await run(httpRequest, { title: null, bodies: [42] });
+	expect(httpRequest.mock.calls[0]?.[0].body).toMatchObject({ title: '', body: '42' });
+});
+
+test('sends an object as JSON', async () => {
+	const httpRequest = vi.fn().mockResolvedValue(DELIVERED);
+	await run(httpRequest, { bodies: [{ disk: 'full' }] });
+	expect(httpRequest.mock.calls[0]?.[0].body.body).toBe('{"disk":"full"}');
 });

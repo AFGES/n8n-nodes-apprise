@@ -72,3 +72,8 @@ test('another error keeps the message of apprise-api', () => {
 test('other statuses give the code', () => {
 	expect(interpretResponse(502, '')).toEqual({ ok: false, reason: 'Apprise answered HTTP 502' });
 });
+
+test('splits on a semicolon before a URL, as Apprise does', () => {
+	expect(parseDestinations(`${FREE};${CHAT}`).map(({ url }) => url)).toEqual([FREE, CHAT]);
+	expect(parseDestinations('gchat://space/key/a;b')).toHaveLength(1);
+});

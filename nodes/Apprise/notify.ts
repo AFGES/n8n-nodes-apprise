@@ -3,7 +3,7 @@ export type SendResult = { ok: true } | { ok: false; reason: string };
 
 /** Split the credential's destination list. Errors give the position, never the entry: it is a secret. */
 export function parseDestinations(raw: string): Destination[] {
-	const urls = raw.split(/[\s,]+/).filter((url) => url !== '');
+	const urls = raw.split(/[\s,]+|;(?=[a-z][a-z0-9]*:\/\/)/i).filter((url) => url !== '');
 	if (urls.length === 0) throw new Error('No destination URL in the credential');
 	return urls.map((url, index) => {
 		const scheme = /^([a-z][a-z0-9]*):\/\/.+/i.exec(url)?.[1];
